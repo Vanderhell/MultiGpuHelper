@@ -68,6 +68,26 @@ namespace MultiGpuHelper.Tests
             Assert.Equal(0, device.VramBudget.ReservedBytes);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Reservation_TracksOriginalRequestDespiteCallbackMutation(bool fail)
+        {
+            var dispatcher = CreateDispatcher(out var device);
+            var item = new GpuWorkItem { RequestedVramBytes = 128 };
+            Func<int, CancellationToken, Task<int>> callback = (_, __) =>
+            {
+                Assert.Equal(128, device.VramBudget.ReservedBytes);
+                item.RequestedVramBytes = 0;
+                return fail ? Task.FromException<int>(new InvalidOperationException()) : Task.FromResult(1);
+            };
+            if (fail)
+                await Assert.ThrowsAsync<InvalidOperationException>(() => dispatcher.RunAsync(callback, GpuPolicy.FirstAvailable, item));
+            else
+                Assert.Equal(1, await dispatcher.RunAsync(callback, GpuPolicy.FirstAvailable, item));
+            Assert.Equal(0, device.VramBudget.ReservedBytes);
+        }
+
         [Fact]
         public async Task MaxConcurrency_QueuesSecondCallback()
         {

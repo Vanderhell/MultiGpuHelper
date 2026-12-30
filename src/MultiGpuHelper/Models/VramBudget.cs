@@ -14,7 +14,7 @@ namespace MultiGpuHelper.Models
         private readonly object _lockObject = new object();
 
         /// <summary>
-        /// Limit of VRAM that can be reserved (null means unlimited).
+        /// Limit of VRAM that can be reserved (null means no configured limit; totals must fit in Int64).
         /// </summary>
         public long? LimitBytes
         {
@@ -56,6 +56,9 @@ namespace MultiGpuHelper.Models
 
             lock (_lockObject)
             {
+                if (bytes > long.MaxValue - _reservedBytes)
+                    return false;
+
                 if (_limitBytes.HasValue && bytes > _limitBytes.Value - _reservedBytes)
                     return false;
 
@@ -88,6 +91,9 @@ namespace MultiGpuHelper.Models
 
             lock (_lockObject)
             {
+                if (bytes > long.MaxValue - _reservedBytes)
+                    return false;
+
                 if (_limitBytes.HasValue && bytes > _limitBytes.Value - _reservedBytes)
                     return false;
 

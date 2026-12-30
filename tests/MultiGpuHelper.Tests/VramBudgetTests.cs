@@ -62,6 +62,18 @@ namespace MultiGpuHelper.Tests
         }
 
         [Fact]
+        public void UnlimitedBudget_RejectsUnrepresentableTotal()
+        {
+            var budget = new VramBudget();
+            Assert.True(budget.TryReserve(long.MaxValue));
+            Assert.False(budget.CanReserve(1));
+            Assert.False(budget.TryReserve(1));
+            Assert.Equal(long.MaxValue, budget.ReservedBytes);
+            budget.Release(long.MaxValue);
+            Assert.Equal(0, budget.ReservedBytes);
+        }
+
+        [Fact]
         public void TryReserve_UnlimitedBudget_AlwaysSucceeds()
         {
             var budget = new VramBudget();

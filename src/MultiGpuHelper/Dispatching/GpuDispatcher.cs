@@ -74,15 +74,17 @@ namespace MultiGpuHelper.Dispatching
                         _logger.Warn($"Work '{workItem.Tag}' reached its timeout while waiting for a device slot.");
                 }
 
+                var requestedBytes = workItem.RequestedVramBytes;
+                var budget = device.VramBudget;
                 var reserved = false;
                 try
                 {
-                    if (workItem.RequestedVramBytes > 0)
+                    if (requestedBytes > 0)
                     {
-                        reserved = device.VramBudget.TryReserve(workItem.RequestedVramBytes);
+                        reserved = budget.TryReserve(requestedBytes);
                         if (!reserved)
                             throw new GpuBudgetExceededException(
-                                $"VRAM budget exceeded on device {device.DeviceId} for a request of {workItem.RequestedVramBytes} bytes.");
+                                $"VRAM budget exceeded on device {device.DeviceId} for a request of {requestedBytes} bytes.");
                     }
 
                     _logger.Debug($"Executing work '{workItem.Tag}' on device {device.DeviceId}");
@@ -92,10 +94,16 @@ namespace MultiGpuHelper.Dispatching
                 }
                 finally
                 {
-                    semaphore.Release();
-                    if (reserved)
-                        device.VramBudget.Release(workItem.RequestedVramBytes);
-                    timeoutSource?.Dispose();
+                    try
+                    {
+                        if (reserved)
+                            budget.Release(requestedBytes);
+                    }
+                    finally
+                    {
+                        semaphore.Release();
+                        timeoutSource?.Dispose();
+                    }
                 }
             }
             catch (GpuSelectionException)
